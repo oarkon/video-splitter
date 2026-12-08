@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MP4 Bölme — Hızlı Tarayıcı Video Bölücü</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">✂</div>
+          <div>
+            <h1>MP4 Hızlı Bölme</h1>
+            <p class="subtitle">Tarayıcıda %100 yerel &amp; gizli — dosyanız internete yüklenmez</p>
+          </div>
+        </div>
+        <div class="engine-pill" id="engineStatus" data-state="idle">
+          <span class="dot"></span>
+          <span id="engineStatusText">Motor hazır (ilk işlemde yüklenir)</span>
+        </div>
+      </header>
+
+      <main class="main-grid">
+        <!-- Dropzone -->
+        <section class="card drop-card" id="dropZone" tabindex="0" role="button" aria-label="MP4 dosyası seç veya sürükle">
+          <input type="file" id="fileInput" accept="video/mp4,video/quicktime,video/x-matroska,.mp4,.m4v,.mov" hidden />
+          <div class="drop-content">
+            <div class="upload-badge">MP4</div>
+            <h2>Videonuzu buraya sürükleyin veya seçin</h2>
+            <p>Tek tıkla 2 parçaya bölün · Kayıpsız hızlı kesim veya tam kare hassasiyeti</p>
+            <button type="button" class="btn btn-primary" id="pickFileBtn">Dosya Seç</button>
+          </div>
+        </section>
+
+        <!-- Editor Workspace (hidden until file loaded) -->
+        <section class="workspace hidden" id="workspace">
+          <div class="card file-bar">
+            <div class="file-meta">
+              <strong id="fileName">video.mp4</strong>
+              <span class="meta-chips">
+                <span class="chip" id="fileSizeChip">0 MB</span>
+                <span class="chip" id="fileDurationChip">00:00</span>
+                <span class="chip" id="fileResolutionChip">—</span>
+              </span>
+            </div>
+            <button type="button" class="btn btn-ghost" id="changeFileBtn">Başka Dosya Seç</button>
+          </div>
+
+          <div class="editor-layout">
+            <!-- Video Preview -->
+            <div class="card preview-card">
+              <div class="video-wrap">
+                <video id="videoPreview" controls playsinline preload="metadata"></video>
+              </div>
+              <div class="preview-toolbar">
+                <div class="step-buttons">
+                  <button type="button" class="btn btn-small" data-seek="-5">-5 sn</button>
+                  <button type="button" class="btn btn-small" data-seek="-1">-1 sn</button>
+                  <button type="button" class="btn btn-small" data-seek="-0.1">-0.1 sn</button>
+                  <button type="button" class="btn btn-small" data-seek="0.1">+0.1 sn</button>
+                  <button type="button" class="btn btn-small" data-seek="1">+1 sn</button>
+                  <button type="button" class="btn btn-small" data-seek="5">+5 sn</button>
+                </div>
+                <button type="button" class="btn btn-accent btn-small" id="splitAtCurrentBtn">
+                  Oynatılan Ana Böl (<span id="currentTimeLabel">00:00.0</span>)
+                </button>
+              </div>
+            </div>
+
+            <!-- Split Controls -->
+            <div class="card controls-card">
+              <div class="section-head">
+                <h3>Bölme Noktası</h3>
+                <button type="button" class="btn btn-ghost btn-small" id="splitHalfBtn">Tam Ortadan (%50)</button>
+              </div>
+
+              <!-- Visual 2-part bar -->
+              <div class="split-visualizer" aria-hidden="true">
+                <div class="part-bar part-bar-1" id="barPart1">
+                  <span>1. Parça</span>
+                </div>
+                <div class="split-marker" id="splitMarker"></div>
+                <div class="part-bar part-bar-2" id="barPart2">
+                  <span>2. Parça</span>
+                </div>
+              </div>
+
+              <div class="slider-row">
+                <input type="range" id="splitSlider" min="0" max="100" step="0.1" value="50" aria-label="Bölme noktası zamanı" />
+              </div>
+
+              <div class="time-input-row">
+                <label for="splitTimeInput">Kesim Zamanı (SS:DD veya saniye)</label>
+                <div class="time-input-group">
+                  <input type="text" id="splitTimeInput" value="00:00.0" spellcheck="false" />
+                  <span class="percent-badge" id="splitPercentLabel">%50</span>
+                </div>
+              </div>
+
+              <div class="parts-summary">
+                <div class="part-box part-1">
+                  <div class="part-label">1. Parça</div>
+                  <div class="part-range" id="part1Range">00:00.0 → 00:00.0</div>
+                  <div class="part-stats" id="part1Stats">Süre: — · Tahmini: —</div>
+                </div>
+                <div class="part-box part-2">
+                  <div class="part-label">2. Parça</div>
+                  <div class="part-range" id="part2Range">00:00.0 → 00:00.0</div>
+                  <div class="part-stats" id="part2Stats">Süre: — · Tahmini: —</div>
+                </div>
+              </div>
+
+              <div class="mode-section">
+                <div class="mode-title">Bölme Modu</div>
+                <label class="mode-option">
+                  <input type="radio" name="splitMode" value="copy" checked />
+                  <div>
+                    <strong>Hızlı &amp; Kayıpsız (Önerilen)</strong>
+                    <span>Yeniden kodlama yapmaz, saniyeler içinde böler (en yakın ana kareden keser)</span>
+                  </div>
+                </label>
+                <label class="mode-option">
+                  <input type="radio" name="splitMode" value="reencode" />
+                  <div>
+                    <strong>Tam Kare Hassasiyeti</strong>
+                    <span>Tam seçilen milisaniyeden keser (yeniden kodlar, daha uzun sürer)</span>
+                  </div>
+                </label>
+              </div>
+
+              <button type="button" class="btn btn-primary btn-lg" id="splitBtn">
+                Videoyu 2 Parçaya Böl
+              </button>
+
+              <!-- Progress -->
+              <div class="progress-panel hidden" id="progressPanel">
+                <div class="progress-header">
+                  <span id="progressStepText">Hazırlanıyor...</span>
+                  <span id="progressPercentText">0%</span>
+                </div>
+                <div class="progress-track">
+                  <div class="progress-fill" id="progressFill"></div>
+                </div>
+              </div>
+
+              <div class="error-banner hidden" id="errorBanner" role="alert"></div>
+
+              <details class="logs-details" id="logsDetails">
+                <summary>Teknik İşlem Kaydı</summary>
+                <pre id="logOutput"></pre>
+              </details>
+            </div>
+          </div>
+
+          <!-- Results -->
+          <section class="card results-card hidden" id="resultsCard">
+            <div class="results-header">
+              <div>
+                <h3>Bölme Tamamlandı</h3>
+                <p id="resultsTimingNote">Her iki parça indirmeye hazır.</p>
+              </div>
+              <button type="button" class="btn btn-primary" id="downloadBothBtn">İkisini Birden İndir</button>
+            </div>
+
+            <div class="results-grid">
+              <div class="result-item">
+                <div class="result-top">
+                  <span class="badge badge-1">1. Parça</span>
+                  <span class="result-size" id="result1Meta">—</span>
+                </div>
+                <video id="result1Video" controls playsinline preload="metadata"></video>
+                <div class="result-actions">
+                  <span class="result-name" id="result1Name">parca1.mp4</span>
+                  <a class="btn btn-primary btn-small" id="download1Btn" download>1. Parçayı İndir</a>
+                </div>
+              </div>
+
+              <div class="result-item">
+                <div class="result-top">
+                  <span class="badge badge-2">2. Parça</span>
+                  <span class="result-size" id="result2Meta">—</span>
+                </div>
+                <video id="result2Video" controls playsinline preload="metadata"></video>
+                <div class="result-actions">
+                  <span class="result-name" id="result2Name">parca2.mp4</span>
+                  <a class="btn btn-primary btn-small" id="download2Btn" download>2. Parçayı İndir</a>
+                </div>
+              </div>
+            </div>
+          </section>
+        </section>
+      </main>
+    </div>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
